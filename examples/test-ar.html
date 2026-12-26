@@ -1,22 +1,53 @@
-<!DOCTYPE	html>	
-<html	lang="ru">	
-<head>	
-<meta	charset="UTF-8">	
-<meta	name="viewport"	content="width=device-width,	initial-scale=1">	
-<title>Первый	AR-проект</title>	
-<script	src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>	
-<script	
-src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js">	
-</script>	
-</head>	
-<body	style="margin:	0;	overflow:	hidden;">	
-<a-scene	embedded	arjs>	
-<a-marker	preset="hiro">	
-<a-box	position="0	0.5	0"	
-material="color:	red;	shader:	flat">	
-</a-box>	
-</a-marker>	
-<a-entity	camera></a-entity>	
-</a-scene>	
-</body>	
-</html>	
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Первый AR-проект</title>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+
+  <script>
+    // Перехватываем запрос камеры от AR.js до его запуска
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      const origGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+
+      navigator.mediaDevices.getUserMedia = async function(constraints) {
+        if (constraints && constraints.video) {
+          try {
+            // Запрашиваем список всех камер устройства
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            const videoDevices = devices.filter(d => d.kind === 'videoinput');
+
+            // Ищем заднюю камеру:
+            const mainBackCam =
+              videoDevices.find(d => /camera2 0.*back/i.test(d.label)) ||
+              videoDevices.find(d => /back|rear|environment/i.test(d.label) && !/wide|ultra|macro|depth|tele/i.test(d.label));
+
+            if (mainBackCam && mainBackCam.deviceId) {
+              // Жёстко задаём ID основной камеры вместо общего facingMode
+              constraints.video = {
+                deviceId: { exact: mainBackCam.deviceId },
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
+              };
+            }
+          } catch (e) {
+            console.warn('Не удалось выбрать основную камеру:', e);
+          }
+        }
+        return origGetUserMedia(constraints);
+      };
+    }
+  </script>
+
+  <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+</head>
+<body style="margin: 0; overflow: hidden;">
+  <a-scene embedded arjs="sourceType: webcam; debugUIEnabled: false;">
+    <a-marker preset="hiro">
+      <a-box position="0 0.5 0" material="color: red; shader: flat"></a-box>
+    </a-marker>
+    <a-entity camera></a-entity>
+  </a-scene>
+</body>
+</html>
